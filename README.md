@@ -29,6 +29,7 @@ go install github.com/Ramoniswack/settle@latest
 ```sh
 settle trip.csv                      # plain report
 settle -currency Rs -lakh trip.csv   # Rs 1,00,000.00 style
+settle -details trip.csv             # paid / share / balance per person
 cat trip.csv | settle -              # read from stdin
 ```
 
@@ -36,6 +37,7 @@ cat trip.csv | settle -              # read from stdin
 |--------|--------|
 | `-currency SYMBOL` | Print a symbol before amounts (`Rs`, `$`, `€`) |
 | `-lakh` | Group digits the South Asian way: `12,34,567.00` |
+| `-details` | Show what each person paid, their share, and the difference |
 
 
 ## File format

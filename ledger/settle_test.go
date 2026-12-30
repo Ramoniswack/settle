@@ -31,6 +31,11 @@ d,ram,100,Hari
 	for _, b := range bs {
 		total += b.Amount
 	}
+	for _, b := range bs {
+		if b.Paid-b.Share != b.Amount {
+			t.Errorf("%s: paid %v - share %v != balance %v", b.Name, b.Paid, b.Share, b.Amount)
+		}
+	}
 	if total != 0 {
 		t.Fatalf("balances should sum to zero, got %v (%v)", total, bs)
 	}
@@ -95,7 +100,7 @@ func TestDuplicateNameInSplit(t *testing.T) {
 }
 
 func TestPaymentsSettleEveryone(t *testing.T) {
-	bs := []Balance{{"Ram", 245000}, {"Sita", -95000}, {"Hari", -150000}}
+	bs := []Balance{{Name: "Ram", Amount: 245000}, {Name: "Sita", Amount: -95000}, {Name: "Hari", Amount: -150000}}
 	ps := Payments(bs)
 	if len(ps) != 2 {
 		t.Fatalf("want 2 payments, got %v", ps)
@@ -120,14 +125,14 @@ func TestPaymentsSettleEveryone(t *testing.T) {
 }
 
 func TestPaymentsAtMostNMinusOne(t *testing.T) {
-	bs := []Balance{{"A", 500}, {"B", 300}, {"C", -200}, {"D", -350}, {"E", -250}}
+	bs := []Balance{{Name: "A", Amount: 500}, {Name: "B", Amount: 300}, {Name: "C", Amount: -200}, {Name: "D", Amount: -350}, {Name: "E", Amount: -250}}
 	if ps := Payments(bs); len(ps) > len(bs)-1 {
 		t.Fatalf("%d payments for %d people: %v", len(ps), len(bs), ps)
 	}
 }
 
 func TestNothingToSettle(t *testing.T) {
-	if ps := Payments([]Balance{{"A", 0}, {"B", 0}}); len(ps) != 0 {
+	if ps := Payments([]Balance{{Name: "A", Amount: 0}, {Name: "B", Amount: 0}}); len(ps) != 0 {
 		t.Fatalf("want no payments, got %v", ps)
 	}
 }

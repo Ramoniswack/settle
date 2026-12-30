@@ -11,6 +11,7 @@ import (
 type formatter struct {
 	currency string
 	lakh     bool
+	details  bool
 }
 
 func (f formatter) money(c ledger.Cents) string {
@@ -56,6 +57,15 @@ func (f formatter) report(es []ledger.Expense, bs []ledger.Balance, ps []ledger.
 		fmt.Fprintf(&b, "  %s  %s\n", pad(x.Name, nameW), lpad(f.signed(x.Amount), amtW))
 	}
 
+	if f.details {
+		b.WriteString("\nDetails\n")
+		rows := [][]string{{"", "Paid", "Share", "Balance"}}
+		for _, x := range bs {
+			rows = append(rows, []string{x.Name, f.money(x.Paid), f.money(x.Share), f.signed(x.Amount)})
+		}
+		b.WriteString(table(rows))
+	}
+
 	if len(ps) == 0 {
 		b.WriteString("\nEveryone is settled up.\n")
 		return b.String()
@@ -69,6 +79,25 @@ func (f formatter) report(es []ledger.Expense, bs []ledger.Balance, ps []ledger.
 	fmt.Fprintf(&b, "\nPayments (%d)\n", len(ps))
 	for _, p := range ps {
 		fmt.Fprintf(&b, "  %s  pays  %s  %s\n", pad(p.From, fromW), pad(p.To, toW), lpad(f.money(p.Amount), payW))
+	}
+	return b.String()
+}
+
+// table aligns rows into columns: the first column left, the rest right.
+func table(rows [][]string) string {
+	widths := make([]int, len(rows[0]))
+	for _, r := range rows {
+		for i, c := range r {
+			widths[i] = max(widths[i], utf8.RuneCountInString(c))
+		}
+	}
+	var b strings.Builder
+	for _, r := range rows {
+		b.WriteString("  " + pad(r[0], widths[0]))
+		for i := 1; i < len(r); i++ {
+			b.WriteString("  " + lpad(r[i], widths[i]))
+		}
+		b.WriteString("\n")
 	}
 	return b.String()
 }

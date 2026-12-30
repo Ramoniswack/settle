@@ -29,6 +29,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	currency := fs.String("currency", "", "symbol to print before amounts, e.g. Rs or $")
 	lakh := fs.Bool("lakh", false, "group digits the South Asian way (1,00,000)")
+	details := fs.Bool("details", false, "show what each person paid and their share")
 	fs.Usage = func() {
 		fmt.Fprint(stderr, usage)
 		fs.PrintDefaults()
@@ -63,7 +64,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "settle: %v\n", err)
 		return 1
 	}
-	f := formatter{currency: *currency, lakh: *lakh}
+	f := formatter{currency: *currency, lakh: *lakh, details: *details}
 	fmt.Fprint(stdout, f.report(expenses, balances, ledger.Payments(balances)))
 	return 0
 }

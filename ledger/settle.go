@@ -7,9 +7,12 @@ import (
 )
 
 // Balance is how much a person is owed (positive) or owes (negative).
+// Amount is always Paid minus Share.
 type Balance struct {
 	Name   string
 	Amount Cents
+	Paid   Cents // total this person paid
+	Share  Cents // this person's part of all costs
 }
 
 // Payment is one transfer that settles part of the debt.
@@ -24,7 +27,8 @@ type Payment struct {
 func Balances(expenses []Expense) ([]Balance, error) {
 	var order []string
 	display := map[string]string{}
-	net := map[string]Cents{}
+	paid := map[string]Cents{}
+	share := map[string]Cents{}
 	see := func(name string) string {
 		key := strings.ToLower(name)
 		if _, ok := display[key]; !ok {
@@ -43,7 +47,7 @@ func Balances(expenses []Expense) ([]Balance, error) {
 	everyone := append([]string(nil), order...)
 
 	for _, e := range expenses {
-		net[see(e.PaidBy)] += e.Amount
+		paid[see(e.PaidBy)] += e.Amount
 		var group []string
 		var weights []int64
 		if len(e.Split) == 0 {
@@ -64,13 +68,13 @@ func Balances(expenses []Expense) ([]Balance, error) {
 			}
 		}
 		for i, owed := range shares(e.Amount, weights) {
-			net[group[i]] -= owed
+			share[group[i]] += owed
 		}
 	}
 
 	out := make([]Balance, 0, len(order))
 	for _, k := range order {
-		out = append(out, Balance{Name: display[k], Amount: net[k]})
+		out = append(out, Balance{Name: display[k], Amount: paid[k] - share[k], Paid: paid[k], Share: share[k]})
 	}
 	return out, nil
 }
@@ -104,9 +108,9 @@ func Payments(balances []Balance) []Payment {
 	for _, b := range balances {
 		switch {
 		case b.Amount < 0:
-			debtors = append(debtors, Balance{b.Name, -b.Amount})
+			debtors = append(debtors, Balance{Name: b.Name, Amount: -b.Amount})
 		case b.Amount > 0:
-			creditors = append(creditors, b)
+			creditors = append(creditors, Balance{Name: b.Name, Amount: b.Amount})
 		}
 	}
 	byAmount := func(s []Balance) {
