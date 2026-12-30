@@ -1,0 +1,44 @@
+[
+  {
+    "name": "three friends, one weekend",
+    "csv": "date,paid_by,amount,split_between,note\n2026-12-28,Ram,3000,Ram;Sita;Hari,hotel\n2026-12-28,Sita,1200,all,dinner\n2026-12-29,Hari,450,Sita;Hari,boat\n",
+    "balances": { "Ram": 160000, "Sita": -42500, "Hari": -117500 },
+    "payments": [["Hari", "Ram", 117500], ["Sita", "Ram", 42500]]
+  },
+  {
+    "name": "an uneven split gives leftover cents to the first people listed",
+    "csv": "date,paid_by,amount,split_between\nd,A,100,A;B;C\n",
+    "balances": { "A": 6666, "B": -3333, "C": -3333 },
+    "payments": [["B", "A", 3333], ["C", "A", 3333]]
+  },
+  {
+    "name": "weights: double room and someone who only had tea",
+    "csv": "date,paid_by,amount,split_between\nd,Ram,4500,Ram:2;Sita:2;Hari\nd,Sita,900,Ram;Sita;Hari:0.5\n",
+    "balances": { "Ram": 234000, "Sita": -126000, "Hari": -108000 },
+    "payments": [["Sita", "Ram", 126000], ["Hari", "Ram", 108000]]
+  },
+  {
+    "name": "names match regardless of case",
+    "csv": "date,paid_by,amount,split_between\nd,ram,100,Ram;SITA\nd,sita,40,ram\n",
+    "balances": { "ram": 1000, "SITA": -1000 },
+    "payments": [["SITA", "ram", 1000]]
+  },
+  {
+    "name": "fractional weights stay exact",
+    "csv": "date,paid_by,amount,split_between\nd,A,100,A;B:0.5;C:1.5\n",
+    "balances": { "A": 6666, "B": -1666, "C": -5000 },
+    "payments": [["C", "A", 5000], ["B", "A", 1666]]
+  },
+  {
+    "name": "five people settle in at most four payments",
+    "csv": "date,paid_by,amount,split_between\nd,A,500,all\nd,B,300,all\nd,C,100,C;D\nd,E,45.50,A;E\n",
+    "balances": { "A": 31725, "B": 14000, "C": -11000, "D": -21000, "E": -13725 },
+    "payments": [["D", "A", 21000], ["E", "B", 13725], ["C", "A", 10725], ["C", "B", 275]]
+  },
+  {
+    "name": "everyone already even",
+    "csv": "date,paid_by,amount,split_between\nd,A,10,A;B\nd,B,10,A;B\n",
+    "balances": { "A": 0, "B": 0 },
+    "payments": []
+  }
+]
