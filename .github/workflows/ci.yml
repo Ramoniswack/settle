@@ -18,3 +18,8 @@ jobs:
           go-version: stable
       - run: go vet ./...
       - run: go test -race ./...
+      - name: Build for the browser
+        run: go vet ./cmd/wasm && go build -o settle.wasm ./cmd/wasm
+        env:
+          GOOS: js
+          GOARCH: wasm
