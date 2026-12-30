@@ -15,7 +15,27 @@ type Expense struct {
 	PaidBy string
 	Amount Cents
 	Split  []string // empty means "all"
-	Note   string
+	// Weights[i] is Split[i]'s weight in hundredths (100 = an equal share,
+	// 200 = double, 50 = half). It is nil when Split is empty.
+	Weights []int64
+	Note    string
+}
+
+// parseMember reads "Name" or "Name:weight" from split_between.
+func parseMember(s string) (string, int64, error) {
+	name, w, hasWeight := strings.Cut(s, ":")
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", 0, fmt.Errorf("empty name in split_between")
+	}
+	if !hasWeight {
+		return name, 100, nil
+	}
+	weight, err := ParseAmount(w)
+	if err != nil || weight <= 0 {
+		return "", 0, fmt.Errorf("weight for %s must be a positive number like 2 or 0.5", name)
+	}
+	return name, int64(weight), nil
 }
 
 var required = []string{"date", "paid_by", "amount", "split_between"}
@@ -77,10 +97,16 @@ func ReadCSV(r io.Reader) ([]Expense, error) {
 		}
 		split := get(rec, "split_between")
 		if !strings.EqualFold(split, "all") {
-			for _, name := range strings.Split(split, ";") {
-				if name = strings.TrimSpace(name); name != "" {
-					e.Split = append(e.Split, name)
+			for _, part := range strings.Split(split, ";") {
+				if strings.TrimSpace(part) == "" {
+					continue
 				}
+				name, weight, err := parseMember(part)
+				if err != nil {
+					return nil, fmt.Errorf("line %d: %w", line, err)
+				}
+				e.Split = append(e.Split, name)
+				e.Weights = append(e.Weights, weight)
 			}
 			if len(e.Split) == 0 {
 				return nil, fmt.Errorf("line %d: split_between is empty (use \"all\" for everyone)", line)

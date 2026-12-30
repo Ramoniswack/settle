@@ -56,6 +56,38 @@ func TestUnevenSplitIsExact(t *testing.T) {
 	}
 }
 
+func TestWeightedSplit(t *testing.T) {
+	// A double room for a couple plus one single: 3000 split 2:1.
+	bs, err := Balances(mustRead(t, "d,A,3000,A:2;B\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bs[0].Amount != 100000 || bs[1].Amount != -100000 {
+		t.Errorf("got %v", bs)
+	}
+}
+
+func TestFractionalWeightsStayExact(t *testing.T) {
+	es := mustRead(t, "d,A,100,A;B:0.5;C:1.5\n")
+	got := shares(es[0].Amount, es[0].Weights)
+	var sum Cents
+	for _, s := range got {
+		sum += s
+	}
+	if sum != 10000 || got[0] != 3334 || got[1] != 1666 || got[2] != 5000 {
+		t.Errorf("shares %v (sum %d)", got, sum)
+	}
+}
+
+func TestBadWeight(t *testing.T) {
+	for _, split := range []string{"A:0", "A:-1", "A:x", ":2"} {
+		_, err := ReadCSV(strings.NewReader("date,paid_by,amount,split_between\nd,A,10," + split + "\n"))
+		if err == nil {
+			t.Errorf("split %q should be rejected", split)
+		}
+	}
+}
+
 func TestDuplicateNameInSplit(t *testing.T) {
 	if _, err := Balances(mustRead(t, "d,A,10,A;a\n")); err == nil {
 		t.Fatal("want error for duplicate name")
