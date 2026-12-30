@@ -4,6 +4,17 @@ Split shared expenses (trips, flatmates, team lunches) and get the **fewest
 payments** needed to settle everyone up. No app, no account — just a CSV file
 you can keep in a spreadsheet or a git repo.
 
+**Use it on your phone: [ramoniswack.github.io/settle](https://ramoniswack.github.io/settle/)** —
+add people and expenses, see who pays whom, and send the result to the group
+with one link. No sign-up, and nothing leaves your device.
+
+<p align="center"><img src="docs/web-app.jpg" alt="settle web app on a phone" width="300"></p>
+
+The web app runs the exact same Go engine as the CLI, compiled to
+WebAssembly, so both always give the same answer.
+
+## Command line
+
 ```text
 $ settle -currency Rs -lakh examples/pokhara-trip.csv
 Total spent Rs 7,100.00 across 5 expenses
@@ -18,13 +29,13 @@ Payments (2)
   Sita  pays  Ram    Rs 741.67
 ```
 
-## Install
+### Install
 
 ```sh
 go install github.com/Ramoniswack/settle@latest
 ```
 
-## Usage
+### Usage
 
 ```sh
 settle trip.csv                      # plain report
@@ -70,6 +81,20 @@ date,paid_by,amount,split_between,note
 ```
 
 Weights can be fractions (`0.5`, `1.5`), and shares are still exact to the cent.
+
+## Web app
+
+- **Share by link:** the trip is compressed into the part of the URL after `#`,
+  which browsers never send to a server. Opening the link loads the trip.
+- **Saved on the device** (localStorage), so closing the tab loses nothing.
+- **CSV import/export** in the same format as the CLI.
+- Run it locally:
+
+  ```sh
+  GOOS=js GOARCH=wasm go build -o web/settle.wasm ./cmd/wasm
+  cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/
+  python -m http.server --directory web
+  ```
 
 ## Design
 
