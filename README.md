@@ -8,10 +8,7 @@ you can keep in a spreadsheet or a git repo.
 add people and expenses, see who pays whom, and send the result to the group
 with one link. No sign-up, and nothing leaves your device.
 
-<p align="center"><img src="docs/web-app.jpg" alt="settle web app on a phone" width="300"></p>
-
-The web app runs the exact same Go engine as the CLI, compiled to
-WebAssembly, so both always give the same answer.
+<p align="center"><img src="docs/web-app.jpg" alt="settle on a phone: home screen, a trip's expenses, and who pays whom"></p>
 
 ## Command line
 
@@ -84,17 +81,28 @@ Weights can be fractions (`0.5`, `1.5`), and shares are still exact to the cent.
 
 ## Web app
 
-- **Share by link:** the trip is compressed into the part of the URL after `#`,
-  which browsers never send to a server. Opening the link loads the trip.
-- **Saved on the device** (localStorage), so closing the tab loses nothing.
+- **Groups** for each trip, flat or dinner, each with its own people and currency
+  (NPR and INR amounts use lakh grouping: Rs 1,00,000).
+- **Three ways to split:** equally among the people you tick, by shares
+  (2 nights vs 1), or exact amounts. The form tells you what's left to assign.
+- **Settle up:** see the fewest payments, tap **Paid** as money changes hands,
+  and undo if you tapped the wrong one.
+- **Share by link:** the group is compressed into the part of the URL after `#`,
+  which browsers never send to a server. Friends see a read-only copy and can
+  save it to their own phone.
+- **Works offline** and installs to the home screen. Data stays on the device.
 - **CSV import/export** in the same format as the CLI.
-- Run it locally:
 
-  ```sh
-  GOOS=js GOARCH=wasm go build -o web/settle.wasm ./cmd/wasm
-  cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/
-  python -m http.server --directory web
-  ```
+It's a static Next.js app in [`web/`](web). The split and settle-up logic is a
+TypeScript port of the Go engine, and both are tested against the same cases in
+[`testdata/cases.json`](testdata/cases.json), so they always agree.
+
+```sh
+cd web
+npm install
+npm run dev        # http://localhost:3000
+npm test           # engine tests, shared with Go
+```
 
 ## Design
 
