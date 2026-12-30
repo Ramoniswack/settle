@@ -28,6 +28,19 @@
       </form>
     </section>
 
+    <section class="card result" aria-labelledby="result-h" aria-live="polite">
+      <h2 id="result-h">Settle up</h2>
+      <p id="summary" class="muted">Add people and an expense to see who pays whom.</p>
+      <ul id="payments" class="payments"></ul>
+      <details id="details">
+        <summary>Who paid what</summary>
+        <table>
+          <thead><tr><th></th><th>Paid</th><th>Share</th><th>Balance</th></tr></thead>
+          <tbody id="balances"></tbody>
+        </table>
+      </details>
+    </section>
+
     <section class="card" aria-labelledby="expense-h">
       <h2 id="expense-h">Add an expense</h2>
       <form id="expense-form" autocomplete="off">
@@ -54,18 +67,6 @@
       </form>
     </section>
 
-    <section class="card result" aria-labelledby="result-h" aria-live="polite">
-      <h2 id="result-h">Settle up</h2>
-      <p id="summary" class="muted">Add people and an expense to see who pays whom.</p>
-      <ul id="payments" class="payments"></ul>
-      <details id="details">
-        <summary>Who paid what</summary>
-        <table>
-          <thead><tr><th></th><th>Paid</th><th>Share</th><th>Balance</th></tr></thead>
-          <tbody id="balances"></tbody>
-        </table>
-      </details>
-    </section>
 
     <section class="card" aria-labelledby="list-h">
       <h2 id="list-h">Expenses <span id="count" class="muted"></span></h2>

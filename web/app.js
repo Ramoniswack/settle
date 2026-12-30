@@ -62,6 +62,155 @@ export function toCSV(s) {
   return rows.join("\n") + "\n";
 }
 
+// Minimal CSV reader for files exported by settle or a spreadsheet.
+export function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') (field += '"'), i++;
+      else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") row.push(field), (field = "");
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field), rows.push(row), (row = []), (field = "");
+    } else field += c;
+  }
+  if (field || row.length) row.push(field), rows.push(row);
+  return rows.filter((r) => r.some((f) => f.trim()) && !r[0].trim().startsWith("#"));
+}
+
+// Turn a settle CSV into app state. The Go engine validates it first, so
+// anything it accepts here is something the CLI accepts too.
+export function fromCSV(text) {
+  const check = JSON.parse(globalThis.settleCompute(text));
+  if (check.error) throw new Error(check.error);
+  const [header, ...rows] = parseCSV(text);
+  const col = Object.fromEntries(header.map((h, i) => [h.trim().toLowerCase(), i]));
+  const people = [];
+  const known = (n) => {
+    const hit = people.find((p) => p.toLowerCase() === n.toLowerCase());
+    if (hit) return hit;
+    people.push(n);
+    return n;
+  };
+  const parsed = rows.map((r) => ({
+    date: (r[col.date] ?? "").trim(),
+    paidBy: known((r[col.paid_by] ?? "").trim()),
+    amount: (r[col.amount] ?? "").trim(),
+    note: (r[col.note] ?? "").trim(),
+    rawSplit: (r[col.split_between] ?? "").trim(),
+  }));
+  for (const e of parsed) {
+    if (e.rawSplit.toLowerCase() !== "all") for (const part of e.rawSplit.split(";")) if (part.trim()) known(part.split(":")[0].trim());
+  }
+  const expenses = parsed.map(({ rawSplit, ...e }) => {
+    let split;
+    if (rawSplit.toLowerCase() === "all") split = Object.fromEntries(people.map((n) => [n, 1]));
+    else
+      split = Object.fromEntries(
+        rawSplit
+          .split(";")
+          .filter((p) => p.trim())
+          .map((p) => {
+            const [n, w] = p.split(":");
+            return [known(n.trim()), w === undefined ? 1 : parseFloat(w)];
+          }),
+      );
+    return { id: crypto.randomUUID(), ...e, split };
+  });
+  return { people, expenses };
+}
+
+// ---------- share links ----------
+// The whole trip goes into the URL fragment (after #), which browsers never
+// send to a server. It is deflate-compressed when the browser supports it.
+
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+async function pipe(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+
+export async function encodeTrip(s) {
+  const slim = { n: s.name, c: s.currency, l: s.lakh ? 1 : 0, p: s.people, e: s.expenses.map((e) => [e.date, e.paidBy, e.amount, e.note, e.split]) };
+  const bytes = new TextEncoder().encode(JSON.stringify(slim));
+  if ("CompressionStream" in globalThis) return "z" + b64url(await pipe(bytes, new CompressionStream("deflate-raw")));
+  return "j" + b64url(bytes);
+}
+
+export async function decodeTrip(code) {
+  let bytes = unb64url(code.slice(1));
+  if (code[0] === "z") bytes = await pipe(bytes, new DecompressionStream("deflate-raw"));
+  const t = JSON.parse(new TextDecoder().decode(bytes));
+  return {
+    name: t.n ?? "",
+    currency: t.c ?? "",
+    lakh: !!t.l,
+    people: t.p ?? [],
+    expenses: (t.e ?? []).map(([date, paidBy, amount, note, split]) => ({ id: crypto.randomUUID(), date, paidBy, amount, note, split })),
+  };
+}
+
+async function share() {
+  if (!state.expenses.length) return toast("Add an expense first");
+  const url = `${location.origin}${location.pathname}#t=${await encodeTrip(state)}`;
+  const title = state.name || "Our expenses";
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text: `${title}: who pays whom`, url });
+      return;
+    } catch (e) {
+      if (e.name === "AbortError") return;
+    }
+  }
+  await navigator.clipboard.writeText(url);
+  toast("Link copied. Anyone with it sees this trip.");
+}
+
+async function openSharedLink() {
+  const m = location.hash.match(/^#t=([zj][A-Za-z0-9_-]+)$/);
+  if (!m) return;
+  try {
+    const trip = await decodeTrip(m[1]);
+    const replace = !state.expenses.length || confirm(`Open "${trip.name || "shared trip"}"? It replaces the trip on this device.`);
+    if (replace) {
+      state = trip;
+      draftSplit = {};
+      commit();
+      toast("Shared trip opened");
+    }
+  } catch {
+    toast("That share link is broken or incomplete");
+  }
+  history.replaceState(null, "", location.pathname);
+}
+
+function exportCSV() {
+  if (!state.expenses.length) return toast("Nothing to export yet");
+  const slug = (state.name || "settle").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "settle";
+  const a = el("a", { href: URL.createObjectURL(new Blob([toCSV(state)], { type: "text/csv" })), download: `${slug}.csv` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importCSV(file) {
+  try {
+    const { people, expenses } = fromCSV(await file.text());
+    if (state.expenses.length && !confirm(`Replace the current trip with ${expenses.length} expenses from ${file.name}?`)) return;
+    state = { ...blank(), currency: state.currency, lakh: state.lakh, name: file.name.replace(/\.csv$/i, ""), people, expenses };
+    draftSplit = {};
+    commit();
+    toast(`Imported ${expenses.length} expenses`);
+  } catch (e) {
+    toast(`Could not import: ${e.message}`);
+  }
+}
+
 // ---------- rendering ----------
 
 function render() {
@@ -323,6 +472,14 @@ $("lakh").onchange = (ev) => {
   state.lakh = ev.target.checked;
   commit();
 };
+$("share").onclick = share;
+$("export").onclick = exportCSV;
+$("import").onchange = (ev) => {
+  const f = ev.target.files[0];
+  if (f) importCSV(f);
+  ev.target.value = "";
+};
+addEventListener("hashchange", openSharedLink);
 $("reset").onclick = () => {
   if (!confirm("Start a new trip? The current one will be cleared from this device.")) return;
   state = blank();
@@ -336,6 +493,7 @@ addEventListener("settle-ready", () => {
   engineReady = true;
   renderResult();
 });
+openSharedLink();
 WebAssembly.instantiateStreaming(fetch("settle.wasm"), go.importObject)
   .then(({ instance }) => go.run(instance))
   .catch((e) => {
