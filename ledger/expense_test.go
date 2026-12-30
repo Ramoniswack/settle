@@ -72,3 +72,18 @@ func TestReadCSVMissingColumn(t *testing.T) {
 		t.Fatalf("want missing column error, got %v", err)
 	}
 }
+
+func TestCentsLakh(t *testing.T) {
+	cases := map[Cents]string{
+		99900:       "999.00",
+		100000:      "1,000.00",
+		10000000:    "1,00,000.00",
+		123456789:   "12,34,567.89",
+		-1000000000: "-1,00,00,000.00",
+	}
+	for in, want := range cases {
+		if got := in.Lakh(); got != want {
+			t.Errorf("Cents(%d).Lakh() = %q, want %q", in, got, want)
+		}
+	}
+}

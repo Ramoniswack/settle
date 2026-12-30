@@ -1,0 +1,6 @@
+date,paid_by,amount,split_between,note
+2026-12-28,Ram,3000,Ram;Sita;Hari,hotel
+2026-12-28,Sita,1200,all,dinner
+2026-12-29,Hari,450,Sita;Hari,boat
+2026-12-29,Ram,1850,all,paragliding photos
+2026-12-30,Sita,600,Ram;Sita,bus tickets

@@ -60,3 +60,24 @@ func (c Cents) String() string {
 	}
 	return fmt.Sprintf("%s%s.%02d", sign, b.String(), int64(c%100))
 }
+
+// Lakh formats in the South Asian style used for NPR and INR:
+// the last three digits, then groups of two (12,34,567.00).
+func (c Cents) Lakh() string {
+	sign := ""
+	if c < 0 {
+		sign, c = "-", -c
+	}
+	whole := strconv.FormatInt(int64(c/100), 10)
+	if len(whole) > 3 {
+		head, tail := whole[:len(whole)-3], whole[len(whole)-3:]
+		var parts []string
+		for len(head) > 2 {
+			parts = append([]string{head[len(head)-2:]}, parts...)
+			head = head[:len(head)-2]
+		}
+		parts = append([]string{head}, parts...)
+		whole = strings.Join(parts, ",") + "," + tail
+	}
+	return fmt.Sprintf("%s%s.%02d", sign, whole, int64(c%100))
+}

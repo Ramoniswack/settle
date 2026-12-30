@@ -5,16 +5,38 @@ payments** needed to settle everyone up. No app, no account — just a CSV file
 you can keep in a spreadsheet or a git repo.
 
 ```text
-$ settle pokhara-trip.csv
+$ settle -currency Rs -lakh examples/pokhara-trip.csv
+Total spent Rs 7,100.00 across 5 expenses
+
 Balances
-  Ram     +2,450.00
-  Sita      -950.00
-  Hari    -1,500.00
+  Ram   +Rs 2,533.33
+  Sita    -Rs 741.67
+  Hari  -Rs 1,791.66
 
 Payments (2)
-  Hari  →  Ram   1,500.00
-  Sita  →  Ram     950.00
+  Hari  pays  Ram  Rs 1,791.66
+  Sita  pays  Ram    Rs 741.67
 ```
+
+## Install
+
+```sh
+go install github.com/Ramoniswack/settle@latest
+```
+
+## Usage
+
+```sh
+settle trip.csv                      # plain report
+settle -currency Rs -lakh trip.csv   # Rs 1,00,000.00 style
+cat trip.csv | settle -              # read from stdin
+```
+
+| Option | Effect |
+|--------|--------|
+| `-currency SYMBOL` | Print a symbol before amounts (`Rs`, `$`, `€`) |
+| `-lakh` | Group digits the South Asian way: `12,34,567.00` |
+
 
 ## File format
 
@@ -40,12 +62,9 @@ date,paid_by,amount,split_between,note
 - Money is stored as integer paisa/cents, never floats, so totals always add up.
 - A share that does not divide evenly gives the leftover cents to the first
   people listed, so the split is exact and repeatable.
+- Names are matched case-insensitively (`ram` and `Ram` are the same person).
 - Payments are found greedily: the person who owes the most pays the person
   owed the most, which settles a group in at most _n − 1_ payments.
-
-## Status
-
-Work in progress.
 
 ## License
 
