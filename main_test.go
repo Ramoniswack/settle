@@ -43,6 +43,20 @@ func TestCurrencyAndLakh(t *testing.T) {
 	}
 }
 
+func TestDetails(t *testing.T) {
+	var out bytes.Buffer
+	run([]string{"-details", "-"}, strings.NewReader(trip), &out, &bytes.Buffer{})
+	want := `Details
+            Paid     Share    Balance
+  Ram   3,000.00  1,400.00  +1,600.00
+  Sita  1,200.00  1,625.00    -425.00
+  Hari    450.00  1,625.00  -1,175.00
+`
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("details table missing, got:\n%s", out.String())
+	}
+}
+
 func TestBadInputExitsNonZero(t *testing.T) {
 	var errOut bytes.Buffer
 	code := run([]string{"-"}, strings.NewReader("date,paid_by\n"), &bytes.Buffer{}, &errOut)

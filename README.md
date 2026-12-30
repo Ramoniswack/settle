@@ -29,6 +29,7 @@ go install github.com/Ramoniswack/settle@latest
 ```sh
 settle trip.csv                      # plain report
 settle -currency Rs -lakh trip.csv   # Rs 1,00,000.00 style
+settle -details trip.csv             # paid / share / balance per person
 cat trip.csv | settle -              # read from stdin
 ```
 
@@ -36,6 +37,7 @@ cat trip.csv | settle -              # read from stdin
 |--------|--------|
 | `-currency SYMBOL` | Print a symbol before amounts (`Rs`, `$`, `€`) |
 | `-lakh` | Group digits the South Asian way: `12,34,567.00` |
+| `-details` | Show what each person paid, their share, and the difference |
 
 
 ## File format
@@ -54,8 +56,20 @@ date,paid_by,amount,split_between,note
 | `date` | Any text, kept for your reference (`YYYY-MM-DD` recommended) |
 | `paid_by` | The person who paid |
 | `amount` | What they paid, e.g. `1200` or `1200.50` |
-| `split_between` | People sharing the cost, separated by `;`, or `all` for everyone in the file |
+| `split_between` | People sharing the cost, separated by `;`, or `all` for everyone in the file. Add `:weight` for uneven shares |
 | `note` | Optional description |
+
+### Uneven splits
+
+Give someone a weight with `Name:weight`. People without a weight count as 1.
+
+```csv
+date,paid_by,amount,split_between,note
+2026-12-28,Ram,4500,Ram:2;Sita:2;Hari,"double room for Ram and Sita's family, single for Hari"
+2026-12-28,Sita,900,Ram;Sita;Hari:0.5,"lunch, Hari only had tea"
+```
+
+Weights can be fractions (`0.5`, `1.5`), and shares are still exact to the cent.
 
 ## Design
 

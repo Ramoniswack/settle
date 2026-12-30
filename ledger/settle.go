@@ -7,9 +7,12 @@ import (
 )
 
 // Balance is how much a person is owed (positive) or owes (negative).
+// Amount is always Paid minus Share.
 type Balance struct {
 	Name   string
 	Amount Cents
+	Paid   Cents // total this person paid
+	Share  Cents // this person's part of all costs
 }
 
 // Payment is one transfer that settles part of the debt.
@@ -24,7 +27,8 @@ type Payment struct {
 func Balances(expenses []Expense) ([]Balance, error) {
 	var order []string
 	display := map[string]string{}
-	net := map[string]Cents{}
+	paid := map[string]Cents{}
+	share := map[string]Cents{}
 	see := func(name string) string {
 		key := strings.ToLower(name)
 		if _, ok := display[key]; !ok {
@@ -43,11 +47,16 @@ func Balances(expenses []Expense) ([]Balance, error) {
 	everyone := append([]string(nil), order...)
 
 	for _, e := range expenses {
-		net[see(e.PaidBy)] += e.Amount
+		paid[see(e.PaidBy)] += e.Amount
 		var group []string
+		var weights []int64
 		if len(e.Split) == 0 {
 			group = everyone
+			for range everyone {
+				weights = append(weights, 100)
+			}
 		} else {
+			weights = e.Weights
 			seen := map[string]bool{}
 			for _, n := range e.Split {
 				k := see(n)
@@ -58,22 +67,37 @@ func Balances(expenses []Expense) ([]Balance, error) {
 				group = append(group, k)
 			}
 		}
-		share := e.Amount / Cents(len(group))
-		extra := e.Amount % Cents(len(group))
-		for i, k := range group {
-			owed := share
-			if Cents(i) < extra {
-				owed++ // leftover cents go to the first people listed
-			}
-			net[k] -= owed
+		for i, owed := range shares(e.Amount, weights) {
+			share[group[i]] += owed
 		}
 	}
 
 	out := make([]Balance, 0, len(order))
 	for _, k := range order {
-		out = append(out, Balance{Name: display[k], Amount: net[k]})
+		out = append(out, Balance{Name: display[k], Amount: paid[k] - share[k], Paid: paid[k], Share: share[k]})
 	}
 	return out, nil
+}
+
+// shares splits amount in proportion to weights. Each share is rounded
+// down, then the leftover cents (fewer than len(weights)) go one each to
+// the first people listed, so the shares always add up to amount exactly.
+func shares(amount Cents, weights []int64) []Cents {
+	var total int64
+	for _, w := range weights {
+		total += w
+	}
+	out := make([]Cents, len(weights))
+	var given Cents
+	for i, w := range weights {
+		out[i] = Cents(int64(amount) * w / total)
+		given += out[i]
+	}
+	for i := 0; given < amount; i++ {
+		out[i]++
+		given++
+	}
+	return out
 }
 
 // Payments returns a short list of transfers that brings every balance to
@@ -84,9 +108,9 @@ func Payments(balances []Balance) []Payment {
 	for _, b := range balances {
 		switch {
 		case b.Amount < 0:
-			debtors = append(debtors, Balance{b.Name, -b.Amount})
+			debtors = append(debtors, Balance{Name: b.Name, Amount: -b.Amount})
 		case b.Amount > 0:
-			creditors = append(creditors, b)
+			creditors = append(creditors, Balance{Name: b.Name, Amount: b.Amount})
 		}
 	}
 	byAmount := func(s []Balance) {
